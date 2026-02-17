@@ -1,0 +1,5 @@
+{
+  "name": "Generatore Codice Fiscale PA",
+  "description": "Un'applicazione web istituzionale per il calcolo del codice fiscale italiano, con funzioni di generazione casuale dei dati anagrafici.",
+  "requestFramePermissions": []
+}
