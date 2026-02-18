@@ -1,9 +1,12 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { calculateFiscalCode, fetchSurnames, fetchNames, fetchCities } from './services/fiscalCodeService';
-import { City, FormData, CalculationResult, Gender } from './types';
+import { City, FormData, CalculationResult, AppView, VatResult } from './types';
+import { generatePartitaIva, getProvinceName } from './services/partitaIvaService';
 
 const App: React.FC = () => {
+  const [currentView, setCurrentView] = useState<AppView>('fiscalCode');
+
   const [formData, setFormData] = useState<FormData>({
     nome: '',
     cognome: '',
@@ -19,6 +22,34 @@ const App: React.FC = () => {
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
+
+  // --- PARTITA IVA STATE ---
+  const [vatResult, setVatResult] = useState<VatResult | null>(null);
+
+  const switchView = (view: AppView) => {
+    const hash = view === 'partitaIva' ? '#vatNumber' : '#fiscalCode';
+    window.location.hash = hash;
+    setCurrentView(view);
+  };
+
+  // Handle Hash Routing
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      if (hash === '#vatNumber') {
+        setCurrentView('partitaIva');
+      } else {
+        setCurrentView('fiscalCode');
+        if (!hash || hash !== '#fiscalCode') {
+          window.history.replaceState(null, '', '#fiscalCode');
+        }
+      }
+    };
+
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   // Load external data
   useEffect(() => {
@@ -66,7 +97,7 @@ const App: React.FC = () => {
 
   const filteredCities = useMemo(() => {
     if (!searchTerm || searchTerm.length < 2) return [];
-    return cities.filter(c => 
+    return cities.filter(c =>
       c.nome.toLowerCase().includes(searchTerm.toLowerCase())
     ).slice(0, 8);
   }, [searchTerm, cities]);
@@ -85,13 +116,22 @@ const App: React.FC = () => {
     }
 
     const cf = calculateFiscalCode(cognome, nome, dataNascita, sesso, city.codice);
-    
+
     setResult({
       codiceFiscale: cf,
       nome: nome.toUpperCase(),
       cognome: cognome.toUpperCase(),
       dataNascitaFormatted: new Date(dataNascita).toLocaleDateString('it-IT'),
       comuneFormatted: `${city.nome} (${city.provincia})`
+    });
+  };
+
+  const handleGenerateVat = () => {
+    const { pi, province } = generatePartitaIva();
+    setVatResult({
+      partitaIva: pi,
+      provincia: getProvinceName(province),
+      tipo: parseInt(province) > 110 ? 'Ufficio Speciale / Non Residente' : 'Ufficio Provinciale Standard'
     });
   };
 
@@ -107,10 +147,8 @@ const App: React.FC = () => {
     setResult(null);
   };
 
-  const copyToClipboard = () => {
-    if (result) {
-      navigator.clipboard.writeText(result.codiceFiscale);
-    }
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
   };
 
   return (
@@ -130,8 +168,27 @@ const App: React.FC = () => {
       </header>
 
       <main className="flex-1 flex flex-col items-center py-8 px-4 md:py-12">
-        <div className="max-w-3xl w-full">
+        <div className="max-w-3xl w-full space-y-8">
+
+          <div className="flex p-1 bg-slate-200 rounded-xl max-w-sm mx-auto shadow-inner">
+            <button
+              onClick={() => switchView('fiscalCode')}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-bold text-sm transition-all ${currentView === 'fiscalCode' ? 'bg-white text-[#003366] shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <span className="material-symbols-outlined text-lg">id_card</span>
+              Codice Fiscale
+            </button>
+            <button
+              onClick={() => switchView('partitaIva')}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-bold text-sm transition-all ${currentView === 'partitaIva' ? 'bg-white text-[#003366] shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <span className="material-symbols-outlined text-lg">receipt_long</span>
+              Partita IVA
+            </button>
+          </div>
+
           {/* Main Card */}
+          {currentView === 'fiscalCode' ? (
           <div className="bg-white rounded-xl shadow-xl shadow-slate-200 overflow-hidden border border-slate-100">
             {/* Form Header Section */}
             <div className="p-6 md:p-8 bg-slate-50 border-b border-slate-100">
@@ -325,7 +382,7 @@ const App: React.FC = () => {
                           {result.codiceFiscale}
                         </h3>
                         <button
-                          onClick={copyToClipboard}
+                          onClick={() => copyToClipboard(result.codiceFiscale)}
                           className="p-2 rounded-full bg-white text-[#003366] shadow-sm hover:shadow-md transition-all border border-slate-100 active:scale-90"
                           title="Copia negli appunti"
                         >
@@ -358,6 +415,81 @@ const App: React.FC = () => {
               </div>
             )}
           </div>
+          ) : (
+            <div className="bg-white rounded-xl shadow-xl shadow-slate-200 overflow-hidden border border-slate-100 animate-in fade-in duration-300">
+              <div className="p-6 md:p-8 bg-slate-50 border-b border-slate-100">
+                <h2 className="text-[#003366] text-lg font-semibold flex items-center gap-2">
+                  <span className="material-symbols-outlined">receipt_long</span>
+                  Generatore Partita IVA
+                </h2>
+                <p className="text-slate-500 text-sm mt-1">Genera un numero di Partita IVA casuale formalmente corretto.</p>
+              </div>
+
+              <div className="p-6 md:p-8 space-y-8 flex flex-col items-center">
+                <div className="text-center space-y-4 max-w-md">
+                  <div className="bg-slate-50 p-8 rounded-full inline-block mb-2">
+                    <span className="material-symbols-outlined text-6xl text-[#003366]/20">storefront</span>
+                  </div>
+                  <h3 className="text-xl font-bold text-[#003366]">Generazione Casuale</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed">
+                    Verrà generato un numero di 11 cifre completo di codice provinciale e cifra di controllo Luhn secondo i parametri dell'Agenzia delle Entrate.
+                  </p>
+                </div>
+
+                <button
+                  onClick={handleGenerateVat}
+                  className="w-full max-w-md bg-[#003366] hover:bg-[#002b55] text-white font-bold py-5 px-6 rounded-xl shadow-lg shadow-[#003366]/20 flex items-center justify-center gap-3 transition-all active:scale-[0.98]"
+                >
+                  <span className="material-symbols-outlined">autorenew</span>
+                  Genera Nuova Partita IVA
+                </button>
+              </div>
+
+              {vatResult && (
+                <div className="bg-blue-50/30 p-6 md:p-8 border-t border-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <div className="flex flex-col gap-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Partita IVA Calcolata</p>
+                        <div className="flex items-center gap-3">
+                          <h3 className="text-2xl md:text-3xl font-bold monospace-code text-[#003366]">
+                            {vatResult.partitaIva}
+                          </h3>
+                          <button
+                            onClick={() => copyToClipboard(vatResult.partitaIva)}
+                            className="p-2 rounded-full bg-white text-[#003366] shadow-sm hover:shadow-md transition-all border border-slate-100 active:scale-90"
+                          >
+                            <span className="material-symbols-outlined block">content_copy</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white rounded-xl p-5 border border-slate-100 shadow-sm">
+                      <div className="flex items-start gap-4">
+                        <div className="p-2 bg-slate-50 rounded-lg">
+                          <span className="material-symbols-outlined text-[#003366]">map</span>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Provincia/Ufficio</p>
+                          <p className="text-base font-semibold text-[#003366]">{vatResult.provincia}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-4 border-t md:border-t-0 md:border-l border-slate-100 pt-4 md:pt-0 md:pl-6">
+                        <div className="p-2 bg-slate-50 rounded-lg">
+                          <span className="material-symbols-outlined text-[#003366]">info</span>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Tipologia</p>
+                          <p className="text-base font-semibold text-[#003366]">{vatResult.tipo}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
     </div>

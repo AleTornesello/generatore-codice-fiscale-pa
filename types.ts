@@ -22,3 +22,11 @@ export interface CalculationResult {
   dataNascitaFormatted: string;
   comuneFormatted: string;
 }
+
+export type AppView = 'fiscalCode' | 'partitaIva';
+
+export interface VatResult {
+  partitaIva: string;
+  provincia: string;
+  tipo: string;
+}
