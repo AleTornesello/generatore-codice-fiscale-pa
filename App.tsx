@@ -79,23 +79,41 @@ const App: React.FC = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleRandomize = (field: keyof FormData) => {
-    if (field === 'nome' && namesList.length > 0) {
-      const rand = namesList[Math.floor(Math.random() * namesList.length)];
-      handleInputChange('nome', rand);
-    } else if (field === 'cognome' && surnamesList.length > 0) {
-      const rand = surnamesList[Math.floor(Math.random() * surnamesList.length)];
-      handleInputChange('cognome', rand);
-    } else if (field === 'dataNascita') {
-      const start = new Date(1950, 0, 1);
-      const end = new Date(2010, 11, 31);
-      const date = new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
-      handleInputChange('dataNascita', date.toISOString().split('T')[0]);
-    } else if (field === 'comune' && cities.length > 0) {
-      const rand = cities[Math.floor(Math.random() * cities.length)];
-      handleInputChange('comune', rand.nome);
-      setSearchTerm(rand.nome);
-    }
+  const handleGenerateRandomProfile = () => {
+    if (namesList.length === 0 || surnamesList.length === 0 || cities.length === 0) return;
+
+    const randomName = namesList[Math.floor(Math.random() * namesList.length)];
+    const randomSurname = surnamesList[Math.floor(Math.random() * surnamesList.length)];
+    const randomGender = Math.random() > 0.5 ? 'M' : 'F';
+
+    // Random date between 1950 and 2010
+    const start = new Date(1950, 0, 1);
+    const end = new Date(2010, 11, 31);
+    const randomDate = new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
+    const dateStr = randomDate.toISOString().split('T')[0];
+
+    const randomCity = cities[Math.floor(Math.random() * cities.length)];
+
+    // Update form state
+    setFormData({
+      nome: randomName,
+      cognome: randomSurname,
+      dataNascita: dateStr,
+      sesso: randomGender,
+      comune: randomCity.nome
+    });
+    setSearchTerm(randomCity.nome);
+
+    // Calculate result immediately
+    const cf = calculateFiscalCode(randomSurname, randomName, dateStr, randomGender, randomCity.codice);
+
+    setResult({
+      codiceFiscale: cf,
+      nome: randomName.toUpperCase(),
+      cognome: randomSurname.toUpperCase(),
+      dataNascitaFormatted: randomDate.toLocaleDateString('it-IT'),
+      comuneFormatted: `${randomCity.nome} (${randomCity.provincia})`
+    });
   };
 
   const filteredCities = useMemo(() => {
@@ -202,17 +220,25 @@ const App: React.FC = () => {
           {currentView === 'fiscalCode' ? (
             <div className="bg-white rounded-xl shadow-xl shadow-slate-200 overflow-hidden border border-slate-100">
               {/* Form Header Section */}
-              <div className="p-6 md:p-8 bg-slate-50 border-b border-slate-100">
+              <div className="p-6 md:p-8 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
                 <h2 className="text-[#003366] text-lg font-semibold flex items-center gap-2">
                   <span className="material-symbols-outlined">edit_note</span>
                   Inserimento Dati Anagrafici
                 </h2>
+                <button
+                  onClick={handleGenerateRandomProfile}
+                  disabled={loading}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#003366] text-white text-xs font-bold hover:bg-[#002b55] transition-all disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-sm">shuffle</span>
+                  Genera Profilo Casuale
+                </button>
               </div>
 
               <div className="p-6 md:p-8 space-y-6">
-                {/* Name Section */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                  <div className="md:col-span-8 flex flex-col gap-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Name Section */}
+                  <div className="flex flex-col gap-2">
                     <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
                       <span className="material-symbols-outlined text-lg">person</span>
                       Nome
@@ -225,21 +251,9 @@ const App: React.FC = () => {
                       onChange={(e) => handleInputChange('nome', e.target.value)}
                     />
                   </div>
-                  <div className="md:col-span-4">
-                    <button
-                      onClick={() => handleRandomize('nome')}
-                      disabled={loading}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#003366] font-semibold text-sm transition-colors group disabled:opacity-50"
-                    >
-                      <span className="material-symbols-outlined text-sm group-hover:rotate-180 transition-transform duration-500">shuffle</span>
-                      Genera Casuale
-                    </button>
-                  </div>
-                </div>
 
-                {/* Surname Section */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                  <div className="md:col-span-8 flex flex-col gap-2">
+                  {/* Surname Section */}
+                  <div className="flex flex-col gap-2">
                     <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
                       <span className="material-symbols-outlined text-lg">group</span>
                       Cognome
@@ -252,67 +266,46 @@ const App: React.FC = () => {
                       onChange={(e) => handleInputChange('cognome', e.target.value)}
                     />
                   </div>
-                  <div className="md:col-span-4">
-                    <button
-                      onClick={() => handleRandomize('cognome')}
-                      disabled={loading}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#003366] font-semibold text-sm transition-colors group disabled:opacity-50"
-                    >
-                      <span className="material-symbols-outlined text-sm group-hover:rotate-180 transition-transform duration-500">shuffle</span>
-                      Genera Casuale
-                    </button>
-                  </div>
-                </div>
 
-                {/* Gender and Birth Date */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                  <div className="md:col-span-3 flex flex-col gap-2">
-                    <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
-                      <span className="material-symbols-outlined text-lg">wc</span>
-                      Sesso
-                    </label>
-                    <div className="flex bg-slate-100 p-1 rounded-lg">
-                      <button
-                        onClick={() => handleInputChange('sesso', 'M')}
-                        className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${formData.sesso === 'M' ? 'bg-white shadow-sm text-[#003366]' : 'text-slate-500 hover:text-slate-700'}`}
-                      >
-                        M
-                      </button>
-                      <button
-                        onClick={() => handleInputChange('sesso', 'F')}
-                        className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${formData.sesso === 'F' ? 'bg-white shadow-sm text-[#003366]' : 'text-slate-500 hover:text-slate-700'}`}
-                      >
-                        F
-                      </button>
+                  {/* Gender and Birth Date */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <div className="md:col-span-4 flex flex-col gap-2">
+                      <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
+                        <span className="material-symbols-outlined text-lg">wc</span>
+                        Sesso
+                      </label>
+                      <div className="flex bg-slate-100 p-1 rounded-lg">
+                        <button
+                          onClick={() => handleInputChange('sesso', 'M')}
+                          className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${formData.sesso === 'M' ? 'bg-white shadow-sm text-[#003366]' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                          M
+                        </button>
+                        <button
+                          onClick={() => handleInputChange('sesso', 'F')}
+                          className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${formData.sesso === 'F' ? 'bg-white shadow-sm text-[#003366]' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                          F
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-8 flex flex-col gap-2">
+                      <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
+                        <span className="material-symbols-outlined text-lg">calendar_today</span>
+                        Data di Nascita
+                      </label>
+                      <input
+                        className="w-full px-4 py-3 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-[#003366] focus:border-[#003366] transition-all"
+                        type="date"
+                        value={formData.dataNascita}
+                        onChange={(e) => handleInputChange('dataNascita', e.target.value)}
+                      />
                     </div>
                   </div>
 
-                  <div className="md:col-span-5 flex flex-col gap-2">
-                    <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
-                      <span className="material-symbols-outlined text-lg">calendar_today</span>
-                      Data di Nascita
-                    </label>
-                    <input
-                      className="w-full px-4 py-3 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-[#003366] focus:border-[#003366] transition-all"
-                      type="date"
-                      value={formData.dataNascita}
-                      onChange={(e) => handleInputChange('dataNascita', e.target.value)}
-                    />
-                  </div>
-                  <div className="md:col-span-4 self-end">
-                    <button
-                      onClick={() => handleRandomize('dataNascita')}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#003366] font-semibold text-sm transition-colors group"
-                    >
-                      <span className="material-symbols-outlined text-sm group-hover:rotate-180 transition-transform duration-500">shuffle</span>
-                      Data Casuale
-                    </button>
-                  </div>
-                </div>
-
-                {/* Birth City Section */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                  <div className="md:col-span-8 flex flex-col gap-2 relative">
+                  {/* Birth City Section */}
+                  <div className="flex flex-col gap-2 relative">
                     <label className="flex items-center gap-2 text-sm font-bold text-[#003366]">
                       <span className="material-symbols-outlined text-lg">location_on</span>
                       Comune di Nascita
@@ -350,81 +343,71 @@ const App: React.FC = () => {
                       </ul>
                     )}
                   </div>
-                  <div className="md:col-span-4">
+
+                  {/* Action Buttons */}
+                  <div className="col-span-2 pt-6 flex flex-col sm:flex-row gap-4">
                     <button
-                      onClick={() => handleRandomize('comune')}
-                      disabled={loading}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#003366] font-semibold text-sm transition-colors group disabled:opacity-50"
+                      onClick={handleGenerate}
+                      className="flex-1 bg-[#003366] hover:bg-[#002b55] text-white font-bold py-4 px-6 rounded-lg shadow-lg shadow-[#003366]/20 flex items-center justify-center gap-3 transition-all active:scale-[0.98]"
                     >
-                      <span className="material-symbols-outlined text-sm group-hover:rotate-180 transition-transform duration-500">shuffle</span>
-                      Genera Casuale
+                      <span className="material-symbols-outlined">calculate</span>
+                      Genera Codice Fiscale
+                    </button>
+                    <button
+                      onClick={handleReset}
+                      className="sm:w-32 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold py-4 px-6 rounded-lg transition-all flex items-center justify-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-lg">restart_alt</span>
+                      Reset
                     </button>
                   </div>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="pt-6 flex flex-col sm:flex-row gap-4">
-                  <button
-                    onClick={handleGenerate}
-                    className="flex-1 bg-[#003366] hover:bg-[#002b55] text-white font-bold py-4 px-6 rounded-lg shadow-lg shadow-[#003366]/20 flex items-center justify-center gap-3 transition-all active:scale-[0.98]"
-                  >
-                    <span className="material-symbols-outlined">calculate</span>
-                    Genera Codice Fiscale
-                  </button>
-                  <button
-                    onClick={handleReset}
-                    className="sm:w-32 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold py-4 px-6 rounded-lg transition-all flex items-center justify-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-lg">restart_alt</span>
-                    Reset
-                  </button>
-                </div>
-              </div>
+                {/* Result Section */}
+                {result && (
+                  <div className="bg-blue-50/30 p-6 md:p-8 border-t border-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="flex flex-col gap-6">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                          <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Codice Fiscale Calcolato</p>
+                          <div className="flex items-center gap-3">
+                            <h3 className="text-2xl md:text-3xl font-bold monospace-code text-[#003366]">
+                              {result.codiceFiscale}
+                            </h3>
+                            <button
+                              onClick={() => copyToClipboard(result.codiceFiscale)}
+                              className="p-2 rounded-full bg-white text-[#003366] shadow-sm hover:shadow-md transition-all border border-slate-100 active:scale-90"
+                              title="Copia negli appunti"
+                            >
+                              <span className="material-symbols-outlined block">content_copy</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
 
-              {/* Result Section */}
-              {result && (
-                <div className="bg-blue-50/30 p-6 md:p-8 border-t border-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="flex flex-col gap-6">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Codice Fiscale Calcolato</p>
-                        <div className="flex items-center gap-3">
-                          <h3 className="text-2xl md:text-3xl font-bold monospace-code text-[#003366]">
-                            {result.codiceFiscale}
-                          </h3>
-                          <button
-                            onClick={() => copyToClipboard(result.codiceFiscale)}
-                            className="p-2 rounded-full bg-white text-[#003366] shadow-sm hover:shadow-md transition-all border border-slate-100 active:scale-90"
-                            title="Copia negli appunti"
-                          >
-                            <span className="material-symbols-outlined block">content_copy</span>
-                          </button>
+                      {/* Summary Box */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white rounded-xl p-4 border border-slate-100 shadow-sm">
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Nome</p>
+                          <p className="text-sm font-semibold text-[#003366] truncate">{result.nome}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Cognome</p>
+                          <p className="text-sm font-semibold text-[#003366] truncate">{result.cognome}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Nascita</p>
+                          <p className="text-sm font-semibold text-[#003366] truncate">{result.dataNascitaFormatted}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Comune</p>
+                          <p className="text-sm font-semibold text-[#003366] truncate">{result.comuneFormatted}</p>
                         </div>
                       </div>
                     </div>
-
-                    {/* Summary Box */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white rounded-xl p-4 border border-slate-100 shadow-sm">
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Nome</p>
-                        <p className="text-sm font-semibold text-[#003366] truncate">{result.nome}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Cognome</p>
-                        <p className="text-sm font-semibold text-[#003366] truncate">{result.cognome}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Nascita</p>
-                        <p className="text-sm font-semibold text-[#003366] truncate">{result.dataNascitaFormatted}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Comune</p>
-                        <p className="text-sm font-semibold text-[#003366] truncate">{result.comuneFormatted}</p>
-                      </div>
-                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           ) : (
             <div className="bg-white rounded-xl shadow-xl shadow-slate-200 overflow-hidden border border-slate-100 animate-in fade-in duration-300">
