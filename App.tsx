@@ -190,7 +190,7 @@ const App: React.FC = () => {
               <span className="material-symbols-outlined text-2xl block">account_balance</span>
             </div>
             <div>
-              <h1 className="text-[#003366] text-xl font-bold leading-tight tracking-tight">Calcolo Codice Fiscale</h1>
+              <h1 className="text-[#003366] text-xl font-bold leading-tight tracking-tight">Calcolo Codice Fiscale - Partita IVA</h1>
             </div>
           </div>
         </div>
@@ -221,10 +221,13 @@ const App: React.FC = () => {
             <div className="bg-white rounded-xl shadow-xl shadow-slate-200 overflow-hidden border border-slate-100">
               {/* Form Header Section */}
               <div className="p-6 md:p-8 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                <h2 className="text-[#003366] text-lg font-semibold flex items-center gap-2">
-                  <span className="material-symbols-outlined">edit_note</span>
-                  Inserimento Dati Anagrafici
-                </h2>
+                <div>
+                  <h2 className="text-[#003366] text-lg font-semibold flex items-center gap-2">
+                    <span className="material-symbols-outlined">edit_note</span>
+                    Generatore Codice Fiscale
+                  </h2>
+                  <p className="text-slate-500 text-sm mt-1">Genera un Codice Fiscale casuale.</p>
+                </div>
                 <button
                   onClick={handleGenerateRandomProfile}
                   disabled={loading}
@@ -421,9 +424,6 @@ const App: React.FC = () => {
 
               <div className="p-6 md:p-8 space-y-8 flex flex-col items-center">
                 <div className="text-center space-y-4 max-w-md">
-                  <div className="bg-slate-50 p-8 rounded-full inline-block mb-2">
-                    <span className="material-symbols-outlined text-6xl text-[#003366]/20">storefront</span>
-                  </div>
                   <h3 className="text-xl font-bold text-[#003366]">Generazione Casuale</h3>
                   <p className="text-sm text-slate-500 leading-relaxed">
                     Verrà generato un numero di 11 cifre completo di codice provinciale e cifra di controllo Luhn secondo i parametri dell'Agenzia delle Entrate.
