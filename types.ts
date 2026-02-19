@@ -29,4 +29,5 @@ export interface VatResult {
   partitaIva: string;
   provincia: string;
   tipo: string;
+  businessName: string;
 }
